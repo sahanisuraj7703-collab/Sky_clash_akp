@@ -1,0 +1,6 @@
+{
+  "name": "Sky Clash",
+  "description": "Sky Clash gaming tournament app with custom bracket formats, KYC verification, real-time result verification, dispute handling, automated prize distribution, UPI transactions, and wallet management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
