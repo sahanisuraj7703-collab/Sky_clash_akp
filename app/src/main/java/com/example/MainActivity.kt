@@ -55,11 +55,13 @@ class MainActivity : ComponentActivity() {
             MyApplicationTheme {
                 val context = LocalContext.current
                 var showStartupUpdateDialog by remember { mutableStateOf(false) }
-                val latestRelease = remember { InAppUpdateManager.getLatestReleaseInfo() }
+                var remoteRelease by remember { mutableStateOf(InAppUpdateManager.getLatestReleaseInfo()) }
                 val (currentCode, currentName) = remember { InAppUpdateManager.getCurrentVersionInfo(context) }
 
                 LaunchedEffect(Unit) {
-                    if (latestRelease.versionCode > currentCode) {
+                    val fetched = InAppUpdateManager.fetchFirestoreReleaseInfo(context)
+                    remoteRelease = fetched
+                    if (fetched.versionCode > currentCode) {
                         showStartupUpdateDialog = true
                     }
                 }
@@ -67,7 +69,7 @@ class MainActivity : ComponentActivity() {
                 if (showStartupUpdateDialog) {
                     InAppUpdateDialog(
                         currentVersionName = currentName,
-                        latestRelease = latestRelease,
+                        latestRelease = remoteRelease,
                         onDismiss = { showStartupUpdateDialog = false }
                     )
                 }

@@ -101,31 +101,6 @@ fun LoginScreen(
             .background(DarkBackground)
             .padding(24.dp)
     ) {
-        // Locked Admin Panel icon in top corner (SIM check)
-        if (isSimValid) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 16.dp)
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(DarkSurface)
-                    .clickable {
-                        adminPin = ""
-                        adminError = ""
-                        showAdminDialog = true
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.AdminPanelSettings,
-                    contentDescription = "Admin Panel",
-                    tint = NeonGold,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
-
         // Centered Registration & Real Firebase OTP Interface
         Card(
             modifier = Modifier
@@ -140,13 +115,42 @@ fun LoginScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Small circular admin panel icon directly above Sky Clash title
+                Surface(
+                    shape = CircleShape,
+                    color = DarkSurface,
+                    shadowElevation = 6.dp,
+                    border = androidx.compose.foundation.BorderStroke(1.5.dp, NeonGold),
+                    modifier = Modifier.size(42.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable {
+                                adminPin = ""
+                                adminError = ""
+                                showAdminDialog = true
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AdminPanelSettings,
+                            contentDescription = "Admin Panel",
+                            tint = NeonGold,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(2.dp))
+
                 Icon(
                     imageVector = Icons.Default.SportsEsports,
                     contentDescription = null,
                     tint = NeonCyan,
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(40.dp)
                 )
                 Text(
                     text = "Sky Clash",
@@ -274,7 +278,7 @@ fun LoginScreen(
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = NeonGreen)
                     ) {
-                        Text("Send Firebase OTP", color = DarkBackground, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("Send OTP", color = DarkBackground, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     }
                 } else {
                     // Enter OTP Step

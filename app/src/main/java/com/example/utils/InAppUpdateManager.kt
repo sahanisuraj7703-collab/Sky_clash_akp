@@ -21,12 +21,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.*
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.remoteconfig.FirebaseRemoteConfig
+import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 object InAppUpdateManager {
 
@@ -38,43 +39,57 @@ object InAppUpdateManager {
         val isMandatory: Boolean
     )
 
-    private const val REMOTE_VERSION_CONFIG_URL = "https://raw.githubusercontent.com/skyclash/updates/main/version.json"
-
-    fun getLatestReleaseInfo(): ReleaseInfo {
-        return getDefaultReleaseInfo()
-    }
-
-    suspend fun fetchLatestReleaseInfo(): ReleaseInfo = withContext(Dispatchers.IO) {
+    // Fetch latest version configuration using Firebase Remote Config 'min_version' parameter and Firestore details
+    suspend fun fetchFirestoreReleaseInfo(context: Context): ReleaseInfo = withContext(Dispatchers.IO) {
         try {
-            val url = URL(REMOTE_VERSION_CONFIG_URL)
-            val connection = url.openConnection() as HttpURLConnection
-            connection.connectTimeout = 5000
-            connection.readTimeout = 5000
-            connection.requestMethod = "GET"
-            if (connection.responseCode == 200) {
-                val jsonStr = connection.inputStream.bufferedReader().use { it.readText() }
-                val json = JSONObject(jsonStr)
+            val remoteConfig = FirebaseRemoteConfig.getInstance()
+            val configSettings = FirebaseRemoteConfigSettings.Builder()
+                .setMinimumFetchIntervalInSeconds(0) // Fetch immediately for startup check
+                .build()
+            remoteConfig.setConfigSettingsAsync(configSettings).await()
+            remoteConfig.fetchAndActivate().await()
+
+            val minVersionFromRemoteConfig = remoteConfig.getLong("min_version").toInt()
+            val effectiveMinVersion = if (minVersionFromRemoteConfig > 0) minVersionFromRemoteConfig else 12
+
+            val dbId = context.getString(com.example.R.string.firestore_database_id)
+            val db = FirebaseFirestore.getInstance(dbId)
+            val snapshot = db.collection("config").document("app_update").get().await()
+            
+            if (snapshot.exists()) {
+                val serverVersionCode = (snapshot.get("versionCode") as? Number)?.toInt() ?: effectiveMinVersion
                 ReleaseInfo(
-                    versionCode = json.optInt("versionCode", 12),
-                    versionName = json.optString("versionName", "v1.2.0"),
-                    releaseNotes = json.optString("releaseNotes", "• Performance optimizations\n• Security updates"),
-                    downloadUrl = json.optString("downloadUrl", "https://play.google.com/store/apps/details?id=com.example.app"),
-                    isMandatory = json.optBoolean("isMandatory", false)
+                    versionCode = maxOf(serverVersionCode, effectiveMinVersion),
+                    versionName = snapshot.getString("versionName") ?: "v1.2.0",
+                    releaseNotes = snapshot.getString("releaseNotes") ?: "• Performance optimizations & bug fixes",
+                    downloadUrl = snapshot.getString("downloadUrl") ?: "https://play.google.com/store/apps/details?id=${context.packageName}",
+                    isMandatory = snapshot.getBoolean("isMandatory") ?: (effectiveMinVersion > 10)
                 )
             } else {
-                getDefaultReleaseInfo()
+                ReleaseInfo(
+                    versionCode = effectiveMinVersion,
+                    versionName = "v1.2.0",
+                    releaseNotes = "• Required security and performance update",
+                    downloadUrl = "https://play.google.com/store/apps/details?id=${context.packageName}",
+                    isMandatory = true
+                )
             }
         } catch (e: Exception) {
-            getDefaultReleaseInfo()
+            getDefaultReleaseInfo(context)
         }
     }
 
-    private fun getDefaultReleaseInfo(): ReleaseInfo {
+    fun getLatestReleaseInfo(): ReleaseInfo {
+        return getDefaultReleaseInfo(null)
+    }
+
+    private fun getDefaultReleaseInfo(context: Context?): ReleaseInfo {
+        val pkg = context?.packageName ?: "com.example.app"
         return ReleaseInfo(
             versionCode = 12,
             versionName = "v1.2.0",
             releaseNotes = "• Enhanced UPI deep link transaction stability\n• Added automated transaction limits\n• Performance optimizations & bug fixes",
-            downloadUrl = "https://play.google.com/store/apps/details?id=com.example.app",
+            downloadUrl = "https://play.google.com/store/apps/details?id=$pkg",
             isMandatory = false
         )
     }
@@ -201,7 +216,7 @@ fun InAppUpdateDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "A new version of Sky Clash is available on the remote server. Download and install directly within the application.",
+                    text = "A new version of Sky Clash is required. Download and install directly within the application.",
                     color = TextSecondary,
                     fontSize = 13.sp
                 )
